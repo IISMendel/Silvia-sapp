@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Buon Compleanno, Silvia! 🎉</title>
+  <meta name="description" content="Mini webapp di auguri con sorprese, citazioni, viaggi, libri e ricette. Buon compleanno, Silvia!">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: light dark; }
+    html, body { height: 100%; }
+    body { font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif; }
+    @keyframes fall { 0%{transform:translateY(-100vh) rotate(0);opacity:1} 100%{transform:translateY(100vh) rotate(720deg);opacity:0} }
+    .confetti-piece { position:absolute; font-size:20px; animation:fall linear forwards; opacity:0; }
+    .animate-fadeIn { animation: fadeIn .35s ease-out both; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+    .animate-scaleIn { animation: scaleIn .25s ease-out both; }
+    @keyframes scaleIn { from{transform:scale(.92);opacity:0} to{transform:scale(1);opacity:1} }
+    @keyframes float { 0%{transform:translateY(0)} 50%{transform:translateY(-8px)} 100%{transform:translateY(0)} }
+    .animate-float { animation: float 3s ease-in-out infinite; }
+    .glass { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    .shadow-soft { box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+    .grid-card { transition: transform .2s ease, box-shadow .2s ease; }
+    .grid-card:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 18px 40px rgba(0,0,0,.15); }
+    .modal-body { max-height: 70vh; overflow-y: auto; }
+    .tooltip { position: relative; }
+    .tooltip:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      white-space: nowrap;
+      top: -36px; left: 50%; transform: translateX(-50%);
+      background: rgba(17,17,17,.9); color: #fff; font-size: 12px;
+      padding: 6px 10px; border-radius: 999px;
+    }
+    .from-pink-custom { --tw-gradient-from: #fce7f3; --tw-gradient-to: rgb(252 231 243 / 0); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+    .via-pink-custom { --tw-gradient-stops: var(--tw-gradient-from), #fbcfe8, var(--tw-gradient-to); }
+    .to-rose-custom { --tw-gradient-to: #fecdd3; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-pink-custom via-pink-custom to-rose-custom text-gray-900 selection:bg-pink-200">
+  <!-- BANNER GIORNO SPECIALE (18 OTTOBRE) -->
+  <div id="specialDay" class="hidden fixed top-4 left-4 z-40 glass bg-gradient-to-r from-pink-500/90 to-purple-500/90 text-white px-4 py-2 rounded-2xl shadow-soft">
+    <div class="text-sm font-bold">🎉 Giorno Speciale!</div>
+    <div class="text-xs">È il 18 ottobre! Auguri Silvia! ✨</div>
+  </div>
+
+  <!-- CONFETTI -->
+  <div id="confetti" class="pointer-events-none fixed inset-0 z-50"></div>
+
+  <!-- HEADER -->
+  <header class="text-center py-8 px-4">
+    <button id="cakeBtn" class="animate-float tooltip" data-tip="Clicca 7 volte 😉">
+      <div class="text-7xl">🎂</div>
+      <div id="cakeCount" class="text-sm text-pink-700 font-semibold mt-1"></div>
+    </button>
+    <h1 class="text-4xl md:text-6xl font-bold bg-gradient-to-r from-pink-600 via-purple-600 to-rose-600 bg-clip-text text-transparent mt-4">
+      Buon Compleanno, Silvia! 🎉
+    </h1>
+    <p class="text-lg md:text-xl text-gray-700 mt-2">18 Ottobre — un giorno speciale per una persona speciale</p>
+    <p class="text-base text-gray-600 mt-1">Un piccolo pensiero per te, pieno di cose che ami 💖</p>
+
+    <!-- Azioni rapide -->
+    <div class="mt-5 flex items-center justify-center gap-2">
+      <button id="shareBtn" class="px-3 py-2 text-sm rounded-xl bg-white/70 hover:bg-white transition shadow-soft">
+        📤 Condividi
+      </button>
+      <button id="partyBtn" class="px-3 py-2 text-sm rounded-xl bg-white/70 hover:bg-white transition shadow-soft tooltip" data-tip="Scatena i coriandoli!">
+        🎊 Party!
+      </button>
+    </div>
+  </header>
+
+  <!-- GRID -->
+  <main class="max-w-6xl mx-auto px-4 pb-16">
+    <div id="cardGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+  </main>
+
+  <!-- HUD Segreti -->
+  <div id="hudSecrets" class="hidden fixed bottom-4 right-4 z-40 glass bg-gradient-to-r from-emerald-500/90 to-cyan-500/90 text-white px-4 py-3 rounded-2xl shadow-soft">
+    <div class="text-sm font-bold">🏆 Segreti trovati: <span id="secretsCount">0</span>/2</div>
+    <div id="secretsIcons" class="text-base mt-1"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed inset-0 z-50 grid place-items-center">
+    <div class="bg-white rounded-3xl shadow-soft px-6 py-5 text-center max-w-sm w-[90%] animate-scaleIn">
+      <div id="toastIcon" class="text-5xl mb-2">🎉</div>
+      <h3 id="toastTitle" class="text-xl font-bold mb-1">Titolo</h3>
+      <p id="toastText" class="text-gray-700">Testo</p>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="hidden fixed inset-0 z-40 bg-black/50 p-4 md:p-8">
+    <div class="mx-auto max-w-2xl bg-white rounded-3xl shadow-soft animate-scaleIn">
+      <div id="modalHeader" class="px-6 py-4 rounded-t-3xl text-white font-bold text-xl flex items-center justify-between"></div>
+      <div id="modalBody" class="modal-body p-6"></div>
+    </div>
+  </div>
+
+  <script>
+  // ===== Utility =====
+  const $ = (sel) => document.querySelector(sel);
+  const el = (tag, attrs={}, children=[]) => {
+    const n = document.createElement(tag);
+    Object.entries(attrs).forEach(([k,v]) => {
+      if (k === 'class') n.className = v;
+      else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.substring(2).toLowerCase(), v);
+      else if (k === 'html') n.innerHTML = v;
+      else if (k === 'text') n.textContent = v;
+      else n.setAttribute(k, v);
+    });
+    (Array.isArray(children) ? children : [children]).filter(Boolean).forEach(c => n.appendChild(c));
+    return n;
+  };
+
+  const today = new Date();
+  const isSpecialDay = (today.getDate() === 18 && today.getMonth() === 9); // Ottobre
+
+  // Helpers per rotazione giornaliera
+  const daysSinceEpoch = Math.floor(Date.now() / (1000*60*60*24));
+  const rotate = (arr, n=1) => {
+    if (arr.length === 0) return n === 1 ? null : [];
+    const start = (daysSinceEpoch % arr.length);
+    if (n === 1) return arr[start];
+    const res = [];
+    for (let i=0; i<n; i++) res.push(arr[(start+i) % arr.length]);
+    return res;
+  };
+
+  // ===== Data =====
+  const inspirationalQuotes = [
+    { quote: "La vita è quello che ti accade mentre sei impegnato a fare altri progetti.", author: "John Lennon" },
+    { quote: "Sii te stesso; tutti gli altri sono già stati presi.", author: "Oscar Wilde" },
+    { quote: "Il futuro appartiene a coloro che credono nella bellezza dei propri sogni.", author: "Eleanor Roosevelt" },
+    { quote: "Ogni momento è un nuovo inizio.", author: "T.S. Eliot" },
+    { quote: "Non è mai troppo tardi per essere quello che avresti potuto essere.", author: "George Eliot" },
+  ];
+  
+  const queenQuotes = [
+     { quote: "I won't be a rock star. I will be a legend.", author: "Freddie Mercury" },
+     { quote: "The show must go on.", author: "Queen" },
+     { quote: "We are the champions, my friends, and we'll keep on fighting 'til the end.", author: "Queen" }
+  ];
+
+  const christmasQuotes = [
+    "Il Natale agita una bacchetta magica sul mondo, ed ecco, tutto è più morbido e più bello. (Norman Vincent Peale)",
+    "Il Natale non è una data. È uno stato d'animo. (Mary Ellen Chase)",
+    "Amo il Natale, non solo per i regali, ma per la cioccolata calda e l'atmosfera. (Ariana Grande)"
+  ];
+  
+  const christmasDecorIdeas = [
+      { 
+        title: "Creare una ghirlanda naturale",
+        text: "Raccogli pigne, rametti di pino o abete e bacche rosse. Usa un fil di ferro come base e intreccia i materiali naturali, fissandoli con del filo più sottile. Aggiungi un nastro rosso per un tocco finale!",
+        icon: '🎄'
+      },
+      {
+        title: "Centrotavola con candele e arance",
+        text: "Prendi delle arance e inserisci dei chiodi di garofano per creare dei disegni profumati. Disponile su un vassoio con qualche rametto di cannella e delle candele color crema o rosse per un'atmosfera calda e accogliente.",
+        icon: '🕯️'
+      },
+      {
+        title: "Decorazioni per l'albero 'British'",
+        text: "Per un albero a tema Regno Unito, cerca palline a forma di cabina telefonica rossa, Union Jack, o persino piccoli Corgi. Aggiungi luci bianche calde per un effetto elegante e tradizionale.",
+        icon: '🇬🇧'
+      }
+    ];
+
+
+  const mixedRecipes = [
+    {
+      name: "Spaghetti alla Carbonara",
+      category: "Cucina Italiana",
+      difficulty: "Medio",
+      time: "25 minuti",
+      description: "Un classico intramontabile della cucina romana, cremoso e saporito. Il segreto è la crema d'uovo!",
+      ingredients: "Spaghetti, guanciale, uova, Pecorino Romano, pepe nero.",
+      links: [{ name: "Ricetta Carbonara - Giallo Zafferano", url: "https://ricette.giallozafferano.it/Spaghetti-alla-Carbonara.html" }]
+    },
+    {
+      name: "Scones con Clotted Cream e Marmellata",
+      category: "Dolci Inglesi",
+      difficulty: "Facile",
+      time: "30 minuti",
+      description: "I dolcetti perfetti per un autentico afternoon tea. Soffici e deliziosi, da servire tiepidi.",
+      ingredients: "Farina, burro, zucchero, latte, lievito, uova. Per servire: clotted cream e marmellata di fragole.",
+      links: [{ name: "Ricetta Scones - BBC Good Food", url: "https://www.bbcgoodfood.com/recipes/classic-scones-jam-clotted-cream" }]
+    },
+    {
+      name: "Paella Valenciana",
+      category: "Cucina Spagnola",
+      difficulty: "Impegnativo",
+      time: "1 ora e 30 minuti",
+      description: "Il piatto simbolo della Spagna. Un riso ricco di sapori con carne, verdure e zafferano.",
+      ingredients: "Riso Bomba, pollo, coniglio, fagiolini, fagioli di Lima, pomodoro, zafferano, rosmarino.",
+      links: [{ name: "Ricetta Paella - La Cucina Italiana", url: "https://www.lacucinaitaliana.it/ricetta/primi/paella-alla-valenciana/" }]
+    },
+    {
+      name: "Tiramisù",
+      category: "Dolci Italiani",
+      difficulty: "Facile",
+      time: "30 minuti + riposo",
+      description: "Il dolce al cucchiaio più amato al mondo. Un equilibrio perfetto tra caffè, mascarpone e cacao.",
+      ingredients: "Savoiardi, mascarpone, uova, zucchero, caffè, cacao amaro.",
+      links: [{ name: "Ricetta Tiramisù - Giallo Zafferano", url: "https://ricette.giallozafferano.it/Tiramisu.html" }]
+    },
+     {
+      name: "Tè Earl Grey Perfetto",
+      category: "Bevande Inglesi",
+      difficulty: "Facilissimo",
+      time: "5 minuti",
+      description: "Come preparare una tazza di tè nero aromatizzato al bergamotto secondo la tradizione. Con o senza latte?",
+      ingredients: "Foglie di tè Earl Grey, acqua bollente. Opzionale: latte, zucchero, limone.",
+      links: [{ name: "Guida al tè - Twinings", url: "https://www.twinings.it/mondo-twinings/tea-school" }]
+    }
+  ];
+
+  const bookRecommendations = [
+    { title: "Harry Potter e la Pietra Filosofale", author: "J.K. Rowling", genre: "Fantasy", description: "L'inizio di un'avventura magica che ha conquistato il mondo. Il primo passo nel mondo di Hogwarts." },
+    { title: "Harry Potter e la Camera dei Segreti", author: "J.K. Rowling", genre: "Fantasy", description: "Il secondo anno a Hogwarts porta con sé nuovi misteri e pericoli nascosti nelle profondità del castello." },
+    { title: "Orgoglio e Pregiudizio", author: "Jane Austen", genre: "Romanzo Inglese", description: "Un classico senza tempo sulle relazioni sociali, l'amore e le incomprensioni nell'Inghilterra del XIX secolo." },
+    { title: "Il giovane Holden", author: "J.D. Salinger", genre: "Romanzo Americano", description: "Il racconto iconico di Holden Caulfield e della sua ribellione adolescenziale a New York." },
+    { title: "Il nome della rosa", author: "Umberto Eco", genre: "Romanzo Italiano", description: "Un giallo storico avvincente ambientato in un'abbazia medievale, tra misteri, filosofia e intrighi." },
+    { title: "Cime tempestose", author: "Emily Brontë", genre: "Romanzo Inglese", description: "Una storia potente e oscura di amore e vendetta nelle selvagge brughiere dello Yorkshire." },
+    { title: "Il Gattopardo", author: "Giuseppe Tomasi di Lampedusa", genre: "Romanzo Italiano", description: "Un affresco della nobiltà siciliana durante il Risorgimento, che riflette sui cambiamenti della storia." },
+    { title: "Il grande Gatsby", author: "F. Scott Fitzgerald", genre: "Romanzo Americano", description: "Un ritratto scintillante e malinconico dell'Età del Jazz, tra feste sfarzose e sogni infranti." }
+  ];
+  
+  const travelDestinations = [
+    { 
+        place: "Itinerario a Londra", 
+        description: "Un tour di 3 giorni: Giorno 1: Buckingham Palace, Westminster e Big Ben. Giorno 2: British Museum e shopping a Covent Garden. Giorno 3: Torre di Londra e crociera sul Tamigi.", 
+        links: [ { name: "Visit London", url: "https://www.visitlondon.com/" }] 
+    },
+    { 
+        place: "Andalusia, Spagna", 
+        description: "Un viaggio on the road tra Siviglia, Cordoba e Granada. Scopri l'architettura moresca, il flamenco e i sapori intensi del sud della Spagna.", 
+        links: [ { name: "Turismo in Andalusia", url: "https://www.andalucia.org/it/" } ] 
+    },
+    { 
+        place: "New York City, Stati Uniti", 
+        description: "La città che non dorme mai. Da Times Square a Central Park, passando per i musei di fama mondiale e i quartieri pieni di vita come il Greenwich Village.", 
+        links: [ { name: "Guida di NYC", url: "https://www.nycgo.com/" } ] 
+    },
+    { 
+        place: "Scozia, Regno Unito", 
+        description: "Un'avventura tra i castelli infestati, i paesaggi mozzafiato delle Highlands e il mistero di Loch Ness. Un viaggio nella natura e nella leggenda.", 
+        links: [ { name: "Visit Scotland", url: "https://www.visitscotland.com/" } ] 
+    }
+  ];
+
+  const queenFreddieContent = [
+    { type: 'canzone', title: 'Bohemian Rhapsody', link: 'https://www.youtube.com/watch?v=fJ9rUzIMcZQ' },
+    { type: 'canzone', title: 'Don\'t Stop Me Now', link: 'https://www.youtube.com/watch?v=HgzGwKwLmgM' },
+    { type: 'canzone', title: 'Somebody to Love', link: 'https://www.youtube.com/watch?v=kijpcUv-b8M' },
+    { type: 'canzone', title: 'We Will Rock You', link: 'https://www.youtube.com/watch?v=-tJYN-eG1zk' },
+    { type: 'canzone', title: 'Another One Bites the Dust', link: 'https://www.youtube.com/watch?v=rY0WxgSXdEE' },
+    { type: 'canzone', title: 'Under Pressure (feat. David Bowie)', link: 'https://www.youtube.com/watch?v=a01QQZyl-_I' },
+    { type: 'canzone', title: 'I Want to Break Free', link: 'https://www.youtube.com/watch?v=f4Mc-NYPHaQ' }
+  ];
+
+  const musicAndCuriosities = [
+    { 
+        type: 'curiosity', 
+        title: 'Curiosità su Londra', 
+        text: 'La metropolitana di Londra, "The Tube", è la più antica del mondo, inaugurata nel 1863. I suoi iconici taxi neri (black cabs) devono avere un raggio di sterzata di soli 7.6 metri per poter girare nel piccolo cortile dell\'Hotel Savoy!',
+        icon: '🚇'
+    },
+    { 
+        type: 'royal', 
+        title: 'La Regina Elisabetta II', 
+        text: 'Ha regnato per 70 anni, diventando la monarca più longeva della storia britannica. Era nota per il suo amore per i cani di razza Corgi, ne ha avuti più di 30 durante il suo regno.',
+        icon: '👑'
+    },
+    {
+        type: 'music',
+        title: 'Spandau Ballet - True',
+        text: 'Una delle ballad più iconiche degli anni \'80, simbolo del movimento New Romantic. La loro musica ha definito un\'intera generazione.',
+        link: 'https://www.youtube.com/watch?v=AR8D2k_A4CQ',
+        icon: '🎶'
+    },
+    {
+        type: 'music',
+        title: 'Eros Ramazzotti - Più Bella Cosa',
+        text: 'Un classico di Eros, amato in tutto il mondo. La sua voce inconfondibile e le sue melodie romantiche lo hanno reso una star internazionale.',
+        link: 'https://www.youtube.com/watch?v=1_8zG_0F_vI',
+        icon: '🎤'
+    },
+    { 
+        type: 'curiosity', 
+        title: 'Curiosità sul Regno Unito', 
+        text: 'Il nome corretto della torre dell\'orologio di Londra è "Elizabeth Tower". "Big Ben" è in realtà il nome della campana principale al suo interno, che pesa oltre 13 tonnellate!',
+        icon: '🕰️'
+    },
+     { 
+        type: 'royal', 
+        title: 'Curiosità sulla Regina Elisabetta II', 
+        text: 'La sua incoronazione nel 1953 fu la prima ad essere trasmessa in televisione, vista da milioni di persone in tutto il mondo. Aveva due compleanni: quello vero ad aprile e quello ufficiale a giugno, per celebrare con un clima migliore!',
+        icon: '🇬🇧'
+    },
+    {
+        type: 'music',
+        title: 'R.E.M. - Losing My Religion',
+        text: 'Un capolavoro degli anni \'90 con un iconico riff di mandolino. Una canzone profonda e malinconica sulla perdita e il dubbio.',
+        link: 'https://www.youtube.com/watch?v=xwtdhWltSIg',
+        icon: '🎸'
+    },
+    {
+        type: 'music',
+        title: 'Eros Ramazzotti - Cose della vita',
+        text: 'Un successo internazionale, famoso anche per il duetto con Tina Turner. Una canzone potente sull\'amore e le difficoltà della vita.',
+        link: 'https://www.youtube.com/watch?v=S0qrinhNnOM',
+        icon: '🎤'
+    },
+    {
+        type: 'music_playlist',
+        title: 'Playlist: Britpop Classics',
+        text: 'Un tuffo negli anni \'90 con le band che hanno definito un\'era: Oasis, Blur, Pulp, Suede e The Verve.',
+        icon: '💿'
+    },
+    {
+        type: 'music',
+        title: 'R.E.M. - Everybody Hurts',
+        text: 'Una ballata commovente che è diventata un inno di speranza e consolazione per molte persone in tutto il mondo.',
+        link: 'https://www.youtube.com/watch?v=5rOiW_xY-kc',
+        icon: '🎶'
+    }
+  ];
+
+
+  // ===== Stato =====
+  let activeSection = null;
+  let foundSecrets = new Set();
+  let cakeClicks = 0;
+
+  // ===== Sezioni =====
+  const sections = [
+    { id: 'quotes', title: 'Citazioni', color: 'from-purple-400 to-pink-400', icon: '✨', content: () => rotate(inspirationalQuotes, 1) },
+    { id: 'christmas', title: 'Magia del Natale', color: 'from-red-400 to-rose-400', icon: '🎄', content: () => ({ quote: rotate(christmasQuotes,1), decor: rotate(christmasDecorIdeas, 1) }) },
+    { id: 'recipes', title: 'Ricette dal Mondo', color: 'from-orange-400 to-amber-500', icon: '🍳', content: () => rotate(mixedRecipes, 2) },
+    { id: 'books', title: 'Libri', color: 'from-blue-500 to-cyan-600', icon: '📚', content: () => rotate(bookRecommendations.filter(b => b.genre !== 'Fantasy'), 4) },
+    { id: 'harrypotter', title: 'Mondo di Harry Potter', color: 'from-yellow-500 to-amber-600', icon: '⚡', content: () => bookRecommendations.filter(b => b.genre === 'Fantasy')},
+    { id: 'travel', title: 'Idee di Viaggio', color: 'from-green-500 to-teal-600', icon: '✈️', content: () => rotate(travelDestinations, 2) },
+    { id: 'queen', title: 'Queen & Freddie Mercury', color: 'from-gray-700 to-gray-900', icon: '👑', content: () => rotate(queenFreddieContent, 4) },
+    { id: 'music_curiosity', title: 'Musica & Curiosità', color: 'from-blue-700 to-red-500', icon: '🎵', content: () => rotate(musicAndCuriosities, 4) },
+    { id: 'surprise', title: 'Sorpresa Speciale', color: 'from-indigo-400 to-purple-400', icon: '🎁', content: () => "Silvia, sei una persona speciale che porta luce ovunque va! ✨" }
+  ];
+
+  // ===== Render grid =====
+  const grid = $('#cardGrid');
+  sections.forEach((s) => {
+    const card = el('button', {
+      class: `grid-card group relative w-full text-left bg-gradient-to-br ${s.color} text-white p-6 rounded-3xl shadow-soft`
+    }, [
+      el('div', { class: 'text-4xl mb-2' , text: s.icon }),
+      el('div', { class: 'text-2xl font-bold mb-1', text: s.title }),
+      el('div', { class: 'text-white/90 text-sm', text: 'Clicca per scoprire!' })
+    ]);
+
+    card.addEventListener('click', () => openSection(s));
+    grid.appendChild(card);
+  });
+
+  function openSection(s) {
+    activeSection = s;
+    openModalFor(s);
+  }
+
+  // ===== Modal handling =====
+  const modal = $('#modal');
+  const modalHeader = $('#modalHeader');
+  const modalBody = $('#modalBody');
+
+  function chip(text, tone='gray') {
+    const palette = {
+      gray: 'bg-gray-200 text-gray-800',
+      blue: 'bg-blue-100 text-blue-800',
+      green: 'bg-green-100 text-green-800',
+      rose: 'bg-rose-100 text-rose-800',
+      orange: 'bg-orange-100 text-orange-800',
+      indigo: 'bg-indigo-100 text-indigo-800',
+      teal: 'bg-teal-100 text-teal-800',
+      yellow: 'bg-yellow-100 text-yellow-800',
+      pink: 'bg-pink-100 text-pink-800'
+    };
+    return el('span', { class: `inline-block ${palette[tone]||palette.gray} px-3 py-1 rounded-full text-sm` , text });
+  }
+
+  function openModalFor(s) {
+    modalHeader.className = "px-6 py-4 rounded-t-3xl text-white font-bold text-xl flex items-center justify-between bg-gradient-to-r " + s.color;
+    modalHeader.innerHTML = `<div class="flex items-center gap-3"><span class="text-2xl">${s.icon}</span><span>${s.title}</span></div><button id="closeModal" class="text-2xl">×</button>`;
+    modalBody.innerHTML = "";
+    modalBody.className = "modal-body p-6"; // Reset class
+
+    if (s.id === 'quotes') {
+      const item = s.content();
+      modalBody.append(
+        el('div', { class:'text-center' }, [
+          el('div', { class: 'text-6xl mb-3', text: '📜' }),
+          el('blockquote', { class: 'text-2xl italic text-gray-800 mb-2', text: `“${item.quote}”` }),
+          el('p', { class: 'text-lg text-gray-600', text: `— ${item.author}` }),
+          el('p', { class: 'text-sm text-gray-500 mt-3', text: '💫 Una nuova citazione ogni giorno' })
+        ])
+      );
+    } else if (s.id === 'christmas') {
+         const { quote, decor } = s.content();
+         modalBody.append(
+            el('div', {class: 'text-center space-y-4'}, [
+                el('div', {class: 'text-6xl mb-3', text: '🎅'}),
+                el('div', { class: 'bg-gradient-to-r from-red-50 to-rose-50 p-6 rounded-2xl' }, [
+                   el('p', {class: 'text-xl text-gray-800', text: quote}),
+                ]),
+                el('div', { class: 'bg-gradient-to-r from-green-50 to-teal-50 p-6 rounded-2xl text-left' }, [
+                   el('h3', { class: 'text-2xl font-bold text-gray-800 flex items-center gap-2', html: `<span class="text-3xl">${decor.icon}</span> ${decor.title}` }),
+                   el('p', { class: 'text-gray-700 mt-2', text: decor.text })
+                ]),
+                el('p', {class: 'text-sm text-gray-500 mt-3', text: '❄️ Una nuova sorpresa natalizia ogni giorno!'})
+            ])
+         );
+    } else if (s.id === 'recipes') {
+        const items = s.content();
+        modalBody.append(el('div', { class: 'text-center text-6xl mb-4', text: '👩‍🍳' }));
+        items.forEach((recipe) => {
+            const links = el('div', { class: 'space-y-2' });
+            (recipe.links||[]).forEach(link => {
+            links.appendChild(
+                el('a', { class: 'block bg-gradient-to-r from-blue-100 to-green-100 hover:from-blue-200 hover:to-green-200 p-3 rounded-lg transition', href: link.url, target: '_blank', rel: 'noopener', html: `<div class="flex items-center justify-between"><span class="font-medium">${link.name}</span><span>🌐</span></div>` })
+            );
+            });
+            modalBody.append(
+            el('div', { class: 'bg-gradient-to-r from-orange-50 to-amber-50 p-5 rounded-2xl mb-4' }, [
+                el('h3', { class: 'text-2xl font-bold text-gray-800', text: recipe.name }),
+                el('div', { class: 'flex flex-wrap gap-3 my-2' }, [
+                    chip(recipe.category, 'orange'),
+                    chip(`⏱️ ${recipe.time}`,'orange'),
+                    chip(`📊 ${recipe.difficulty}`,'orange')
+                ]),
+                el('p', { class: 'text-gray-700 mb-3', text: recipe.description }),
+                el('div', { class: 'bg-white p-4 rounded-xl' }, [
+                el('h4', { class: 'font-semibold text-gray-800 mb-2', text: '🛒 Ingredienti:' }),
+                el('p', { class: 'text-gray-600 mb-3', text: recipe.ingredients }),
+                links
+                ])
+            ])
+            );
+        });
+        modalBody.append(el('p', { class: 'text-sm text-gray-500 text-center', text:'🍝 Nuove ricette ogni giorno' }));
+    } else if (s.id === 'books' || s.id === 'harrypotter') {
+        let items = s.content();
+         if (s.id === 'books') {
+             // Escludi Harry Potter dalle raccomandazioni generali di libri
+            items = rotate(bookRecommendations.filter(b => b.genre !== 'Fantasy'), 4);
+        }
+
+        modalBody.append(el('div', { class: 'text-center text-6xl mb-4', text: s.id === 'books' ? '📚' : '⚡' }));
+        items.forEach((book) => {
+            modalBody.append(
+            el('div', { class: 'bg-gradient-to-r from-blue-50 to-cyan-50 p-5 rounded-2xl mb-4' }, [
+                el('h3', { class: 'text-2xl font-bold text-gray-800', text: book.title }),
+                el('p', { class: 'text-gray-600 mb-1', text: `di ${book.author}` }),
+                chip(book.genre, 'blue'),
+                el('p', { class: 'text-gray-700 mt-3', text: book.description })
+            ])
+            );
+        });
+        modalBody.append(el('p', { class: 'text-sm text-gray-500 text-center', text:'📖 Nuovi consigli di lettura ogni giorno' }));
+    } else if (s.id === 'travel') {
+        const items = s.content();
+        modalBody.append(el('div', { class: 'text-center text-6xl mb-4', text: '✈️' }));
+        items.forEach((dest) => {
+            const links = el('div', { class: 'space-y-2' });
+            (dest.links||[]).forEach(link => {
+            links.appendChild(
+                el('a', { class: 'block bg-gradient-to-r from-blue-100 to-green-100 hover:from-blue-200 hover:to-green-200 p-3 rounded-lg transition', href: link.url, target: '_blank', rel: 'noopener', html: `<div class="flex items-center justify-between"><span class="font-medium">${link.name}</span><span>🌐</span></div>` })
+            );
+            });
+            modalBody.append(
+            el('div', { class: 'bg-gradient-to-r from-green-50 to-teal-50 p-5 rounded-2xl mb-4' }, [
+                el('h3', { class: 'text-2xl font-bold text-gray-800 mb-1', text: dest.place }),
+                el('p', { class: 'text-gray-700 mb-2', text: dest.description }),
+                 el('div', { class: 'bg-white p-4 rounded-xl' }, [
+                el('h4', { class: 'font-semibold text-gray-800 mb-2', text: '🔗 Link utili' }),
+                links
+                ])
+            ])
+            );
+        });
+        modalBody.append(el('p', { class: 'text-sm text-gray-500 text-center', text:'🗺️ Nuove destinazioni ogni giorno' }));
+    } else if (s.id === 'queen') {
+        const items = s.content();
+         modalBody.append(el('div', { class: 'text-center text-6xl mb-4', text: '👑' }));
+         items.forEach((item) => {
+            if (item.type === 'canzone') {
+                 modalBody.append(
+                    el('a', { class: 'block bg-gray-100 p-4 rounded-lg mb-3 hover:bg-gray-200 transition', href: item.link, target: '_blank', rel: 'noopener' }, [
+                        el('div', { class: 'font-bold text-lg', text: item.title }),
+                        el('div', { class: 'text-sm text-gray-600', text: 'Ascolta su YouTube 🎵' })
+                    ])
+                 );
+            }
+         });
+         const quote = rotate(queenQuotes, 1);
+         modalBody.append(el('blockquote', {class: 'mt-4 p-4 bg-yellow-100 border-l-4 border-yellow-400 text-yellow-800 rounded-r-lg'}, [
+             el('p', {class: 'italic', text: `“${quote.quote}”`}),
+             el('p', {class: 'mt-1 text-right', text: `— ${quote.author}`})
+         ]));
+         modalBody.append(el('p', { class: 'text-sm text-gray-500 text-center mt-4', text: '💖 Contenuti nuovi ogni giorno' }));
+    } else if (s.id === 'music_curiosity') {
+        const items = s.content();
+        modalBody.append(el('div', { class: 'text-center text-6xl mb-4', text: '🎵' }));
+        items.forEach(item => {
+            let cardClasses = 'bg-gradient-to-r from-rose-50 to-pink-50 p-5 rounded-2xl mb-4';
+            if (item.type === 'music_playlist') {
+                 cardClasses = 'bg-gradient-to-r from-purple-50 to-indigo-50 p-5 rounded-2xl mb-4';
+            }
+
+            const cardContent = [
+                el('h3', { class: 'text-2xl font-bold text-gray-800 flex items-center gap-2', html: `<span class="text-3xl">${item.icon}</span> ${item.title}` }),
+                el('p', { class: 'text-gray-700 mt-2', text: item.text })
+            ];
+
+            if (item.link) {
+                cardContent.push(
+                    el('a', { 
+                        class: 'inline-block bg-white px-4 py-2 mt-3 rounded-xl shadow-soft hover:shadow-md transition text-sm font-semibold', 
+                        href: item.link, 
+                        target: '_blank', 
+                        rel: 'noopener', 
+                        text: 'Ascolta ora 🎧' 
+                    })
+                );
+            }
+            modalBody.append( el('div', { class: cardClasses }, cardContent));
+        });
+        modalBody.append(el('p', { class: 'text-sm text-gray-500 text-center', text: '💖 Nuove sorprese ogni giorno' }));
+    } else if (s.id === 'surprise') {
+      modalBody.append(
+        el('div', { class:'text-center' }, [
+          el('div', { class: 'text-6xl mb-3', text: '🎁' }),
+          el('div', { class: 'bg-gradient-to-r from-indigo-50 to-purple-50 p-6 rounded-2xl mb-4' }, [
+            el('p', { class: 'text-2xl text-gray-700 mb-3', text: s.content() }),
+            el('div', { class: 'space-y-1 text-lg' }, [
+              el('p', { text:'🌸 Sei gentile come una brezza di primavera' }),
+              el('p', { text:'✨ Brilli come una stella nel cielo' }),
+              el('p', { text:'💖 Hai un cuore grande e pieno di amore' })
+            ])
+          ]),
+          el('div', { class: 'bg-pink-100 p-4 rounded-xl text-sm text-pink-800 text-left' }, [
+            el('p', { class: 'font-semibold mb-2', text:'🔍 Pssst... segreti nascosti:' }),
+            el('p', { text:'🎂 Clicca la torta più volte!' }),
+            el('p', { text:'⭐ Il 18 del mese... c\'è una sorpresa in più!' })
+          ])
+        ])
+      );
+    }
+
+    modal.classList.remove('hidden');
+    $('#closeModal').addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); }, { once: true });
+  }
+
+  function closeModal() { modal.classList.add('hidden'); activeSection = null; }
+
+
+  // ===== Easter egg torta =====
+  const cakeBtn = document.getElementById('cakeBtn');
+  const cakeCount = document.getElementById('cakeCount');
+  cakeBtn.addEventListener('click', () => {
+    cakeClicks++;
+    cakeCount.textContent = (cakeClicks < 7) ? `${cakeClicks}/7 🔍` : 'Quasi... 🎉';
+    if (cakeClicks === 7) {
+      foundSecrets.add('cake');
+      updateSecretsHUD();
+      toast('🎂 Easter egg trovato!', 'Hai cliccato 7 volte la torta. Sei curiosissima!', '🎂');
+      cakeClicks = 0;
+      cakeCount.textContent = '';
+    }
+  });
+
+  // ===== Special day effects =====
+  if (isSpecialDay) {
+    $('#specialDay').classList.remove('hidden');
+    foundSecrets.add('special');
+    updateSecretsHUD();
+    setTimeout(fireConfetti, 600);
+  }
+
+  // ===== Share & Party buttons =====
+  $('#shareBtn').addEventListener('click', async () => {
+    const shareData = {
+      title: "Buon Compleanno, Silvia!",
+      text: "Apri questa mini webapp con sorprese 🎁",
+      url: location.href
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        navigator.clipboard.writeText(location.href).then(() => {
+            toast('📋 Link copiato', 'URL copiato negli appunti. Incollalo dove vuoi!', '🔗');
+        });
+      }
+    } catch (e) {
+      try {
+        navigator.clipboard.writeText(location.href).then(() => {
+            toast('📋 Link copiato', 'URL copiato negli appunti. Incollalo dove vuoi!', '🔗');
+        });
+      } catch (err) {
+        toast('❌ Ops', 'Non è stato possibile condividere o copiare. Riprova.', '⚠️');
+      }
+    }
+  });
+
+  $('#partyBtn').addEventListener('click', fireConfetti);
+
+  // ===== Confetti =====
+  function fireConfetti() {
+    const container = $('#confetti');
+    container.innerHTML = '';
+    for (let i=0;i<120;i++) {
+      const piece = el('div', {
+        class: 'confetti-piece',
+        style: `left:${Math.random()*100}%; top:${Math.random()*30}%; animation-duration:${2+Math.random()*2}s; animation-delay:${Math.random()*1.5}s; transform:scale(${0.5+Math.random()});`
+      }, document.createTextNode(['🎉','🎊','✨','🌟','💫','🎈','💖','🌈','🎁','🥳','🎂','🎄','⚡','👑', '🇬🇧', '🎶'][Math.floor(Math.random()*16)]));
+      container.appendChild(piece);
+      requestAnimationFrame(()=> piece.style.opacity = 1);
+    }
+    setTimeout(()=> container.innerHTML='', 4000);
+  }
+
+  // ===== Secrets HUD =====
+  function updateSecretsHUD() {
+    const hud = $('#hudSecrets');
+    const count = $('#secretsCount');
+    const icons = $('#secretsIcons');
+    const arr = Array.from(foundSecrets);
+    if (arr.length === 0) { hud.classList.add('hidden'); return; }
+    hud.classList.remove('hidden');
+    count.textContent = Math.min(arr.length, 2); // 2 segreti per Silvia
+    icons.textContent = (foundSecrets.has('cake')?'🎂 ':'') + (foundSecrets.has('special')?'⭐ ':'');
+  }
+
+  // ===== Toast =====
+  function toast(title, text, icon='🔔') {
+    const t = $('#toast');
+    $('#toastIcon').textContent = icon;
+    $('#toastTitle').textContent = title;
+    $('#toastText').textContent = text;
+    t.classList.remove('hidden');
+    setTimeout(()=> t.classList.add('hidden'), 2800);
+  }
+
+  </script>
+</body>
+</html>
+
